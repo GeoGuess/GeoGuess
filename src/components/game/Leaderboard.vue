@@ -12,6 +12,8 @@
         <h4>Leaderboard</h4>
         <LeaderboardContent
             :leaderboard="leaderboard"
+            :can-kick="canKick"
+            @kick="(id) => $emit('kick', id)"
         />
     </v-alert>
 
@@ -24,7 +26,8 @@ export default {
     name: "Leaderboard",
     props: {
         leaderboard: Array,
-        value: Boolean, 
+        value: Boolean,
+        canKick: Boolean,
     },
     components: {
         LeaderboardContent,

@@ -6,6 +6,7 @@
             </div>
             <p>
                 {{ name }} {{ scoreHeader ? `: ${scoreHeader}` : ''}}
+                <v-icon small v-if="canKick && id !== 'player1'" @click="$emit('kick', id)">mdi-account-remove</v-icon>
             </p>
         </div>
     </div>
@@ -16,6 +17,7 @@ export default {
     name: "Leaderboard",
     props: {
         leaderboard: Array,
+        canKick: Boolean,
     },
 };
 </script>

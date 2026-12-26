@@ -58,6 +58,7 @@ export default {
         // SETTINGS
         gameSettings: new GameSettings(),
         players: [],
+        playerIds: [],
         name: localStorage.getItem('playerName')?.slice(0, 20) || i18n.t("CardRoomPlayerName.anonymousPlayerName"),
         invalidName: false,
     }),
@@ -83,7 +84,12 @@ export default {
                 const numberOfPlayers = snapshot
                     .child('playerName')
                     .numChildren();
-                const playerNumber = numberOfPlayers + 1;
+                // primeiro número livre (expulsar/sair deixa buracos)
+                let playerNumber = 1;
+                while (
+                    snapshot.hasChild('playerName/player' + playerNumber) ||
+                    snapshot.hasChild('kicked/player' + playerNumber)
+                ) playerNumber++;
 
                 state.playerNumber = playerNumber;
                 const name = state.name === '' ? i18n.t(
@@ -203,7 +209,7 @@ export default {
                     } else {
                         // Remove only the player's name node if the player isn't the first player
                         state.room
-                            .child('playerName/player' + this.playerNumber)
+                            .child('playerName/player' + state.playerNumber)
                             .remove();
                     }
                 }
@@ -229,10 +235,17 @@ export default {
             }
 
             state.room.on('value', (snapshot) => {
-                if (snapshot.child('playerName').exists())
-                    state.players = Object.values(
-                        snapshot.child('playerName').val()
-                    );
+                if (state.playerNumber > 1 && snapshot.hasChild('kicked/player' + state.playerNumber)) {
+                    state.room.onDisconnect().cancel();
+                    state.room.child('playerName/player' + state.playerNumber).onDisconnect().cancel();
+                    dispatch('closeDialogRoom', false);
+                    return;
+                }
+                if (snapshot.child('playerName').exists()) {
+                    const names = snapshot.child('playerName').val();
+                    state.playerIds = Object.keys(names);
+                    state.players = Object.values(names);
+                }
 
                 if (
                     state.currentComponent === 'playerName' &&
@@ -284,6 +297,10 @@ export default {
                     }
                 );
             }
+        },
+        kickPlayer({ state }, id) {
+            if (state.playerNumber !== 1 || id === 'player1') return;
+            state.room.update({ ['kicked/' + id]: true, ['playerName/' + id]: null });
         },
         setPlayerName({ commit }, playerName) {
             localStorage.setItem('playerName', playerName.slice(0, 20));

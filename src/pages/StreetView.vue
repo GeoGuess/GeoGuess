@@ -82,6 +82,8 @@
                 v-if="!$vuetify.breakpoint.mobile && roomName && !printMapFull"
                 v-model="leaderboardShown"
                 :leaderboard="leaderboard"
+                :can-kick="playerNumber === 1"
+                @kick="kickPlayer"
             ></Leaderboard>
 
             <DialogMessage
@@ -91,7 +93,7 @@
                 :dialogMessage="leaderboardShown"
                 @close="leaderboardShown = false"
             >
-                <LeaderboardContent :leaderboard="leaderboard" />
+                <LeaderboardContent :leaderboard="leaderboard" :can-kick="playerNumber === 1" @kick="kickPlayer" />
             </DialogMessage>
             <v-alert
                 v-if="isVisibleDialog"
@@ -348,7 +350,9 @@ export default {
             this.room.child('active').set(true);
             this.room.on('value', (snapshot) => {
                 // Check if the room is already removed
-                if (snapshot.hasChild('active')) {
+                if (this.playerNumber !== 1 && snapshot.hasChild('kicked/player' + this.playerNumber)) {
+                    this.leaveKicked();
+                } else if (snapshot.hasChild('active')) {
                     // Leaderboard
                     if(this.scoreLeaderboard) {
                         this.leaderboard = Object.entries(snapshot.val().playerName).map((player) => {
@@ -712,6 +716,27 @@ export default {
             this.$refs.mapContainer.startNextRound();
 
             this.isReady = !this.multiplayer;
+        },
+        kickPlayer(id) {
+            if (this.playerNumber !== 1 || id === 'player1') return;
+            this.room.once('value', (snapshot) => {
+                if (!snapshot.hasChild('playerName/' + id)) return;
+                const changes = {
+                    ['kicked/' + id]: true,
+                    size: snapshot.child('size').val() - 1,
+                };
+                ['playerName', 'guess', 'finalScore', 'finalPoints', 'isGameDone', 'trigger', 'round' + this.round]
+                    .forEach((key) => (changes[key + '/' + id] = null));
+                this.room.update(changes);
+            });
+        },
+        leaveKicked() {
+            // não apagar 'active' nem a sala: o jogo continua para os outros
+            this.room.onDisconnect().cancel();
+            this.room.child('playerName/player' + this.playerNumber).onDisconnect().cancel();
+            this.room.off();
+            this.room = null;
+            this.$router.push('/');
         },
         exitGame() {
             // Disable the listener and force the players to exit the game

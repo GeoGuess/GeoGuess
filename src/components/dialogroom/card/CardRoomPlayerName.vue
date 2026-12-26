@@ -17,12 +17,13 @@
                     <v-col cols="12">
                         <v-text-field
                             id="inputPlayerName"
-                            :value="name"
-                            @input="setPlayerName"
+                            :value="draft"
+                            @input="onName"
+                            @blur="draft = draft.trim() ? draft : name"
                             maxlength="20"
                             autofocus
                             :label="$t('CardRoomPlayerName.input')"
-                            :error="invalidName"
+                            :error="invalidName || !draft.trim()"
                         />
                     </v-col>
                 </v-row>
@@ -34,6 +35,8 @@
                         :key="'player' + i"
                         color="#424242"
                         dark
+                        :close="playerNumber === 1 && playerIds[i] !== 'player1'"
+                        @click:close="kickPlayer(playerIds[i])"
                     >
                         <v-avatar
                             :color="
@@ -84,6 +87,7 @@ export default {
             'playerNumber',
             'roomName',
             'players',
+            'playerIds',
             'name',
             'invalidName',
         ]),
@@ -97,8 +101,19 @@ export default {
             return !this.players.some((name) => name === '');
         }
     },
+    data() {
+        return { draft: '' };
+    },
+    created() {
+        this.draft = this.name;
+    },
     methods: {
-        ...mapActions('settingsStore', ['startGame', 'setPlayerName']),
+        ...mapActions('settingsStore', ['startGame', 'setPlayerName', 'kickPlayer']),
+        onName(value) {
+            // a caixa pode ficar vazia; só se grava um nome com texto
+            this.draft = value;
+            if (value.trim()) this.setPlayerName(value);
+        },
         copy() {
             this.$copyText(this.roomUrl, this.$refs.roomUrl);
         },
